@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Выбор жилья · Версия 2 (Claude)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --bg:#f6f5f1; --card:#fff; --ink:#1d2430; --muted:#6b7280; --line:#e7e4dc;
+    --c1:#2f6f5e; --c2:#2b5c8a; --c3:#b4553a; --c4:#7a5a9e; --c5:#9a6b1f; --alt:#8a8f98; --claude:#c2643f; --good:#2f6f5e; --bad:#b4553a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:48px 20px 80px}
+  header h1{font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+  header .sub{color:var(--muted);margin:0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+  h2{font-size:22px;margin:48px 0 14px;letter-spacing:-.01em}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  a{color:var(--c2)}
+
+  /* overview */
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .opt{display:block;text-decoration:none;color:inherit;border-top:4px solid var(--c)}
+  .opt:hover{box-shadow:0 4px 18px rgba(0,0,0,.06)}
+  .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;
+    background:var(--c);color:#fff;font-weight:700;font-size:14px;margin-right:8px}
+  .opt h3{margin:0 0 2px;font-size:18px;display:flex;align-items:center}
+  .price{font-size:30px;font-weight:700;margin:10px 0 2px;letter-spacing:-.02em}
+  .opt .best{margin-top:10px;font-size:14px;padding-top:10px;border-top:1px dashed var(--line)}
+
+  #map{height:440px;border-radius:16px;border:1px solid var(--line);z-index:0}
+  .pin{width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;font-weight:700;
+    display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+  .note{background:#fff8e6;border:1px solid #f0e0b0;border-radius:12px;padding:12px 16px;margin-top:16px;font-size:15px}
+
+  /* house sections */
+  section.house{margin-top:56px}
+  .hhead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    border-left:5px solid var(--c);padding-left:14px}
+  .hhead h2{margin:0;font-size:26px}
+  .hhead .where{color:var(--muted);margin:2px 0 0}
+  .hprice{text-align:right}
+  .hprice b{font-size:28px;display:block;letter-spacing:-.02em}
+  .btn{display:inline-block;background:var(--c);color:#fff;text-decoration:none;padding:9px 16px;
+    border-radius:10px;font-weight:600;font-size:15px;margin-top:6px}
+  .shot{width:100%;display:block;border-radius:12px;border:1px solid var(--line);margin-top:16px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+  .facts span{background:#f2f0ea;border-radius:8px;padding:4px 10px;font-size:14px}
+  .pc{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .pc ul{margin:6px 0 0;padding-left:18px} .pc li{margin:4px 0}
+  .pc h4{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+  .pros h4{color:var(--good)} .cons h4{color:var(--bad)}
+  .gmap{width:100%;height:260px;border:0;border-radius:12px;margin-top:16px;display:block}
+  .side{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}
+  nav.top{font-size:14px;margin-bottom:24px} nav.top a{text-decoration:none}
+  .ver{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  footer{margin-top:56px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+
+  @media (max-width:720px){
+    .grid3,.pc,.side{grid-template-columns:1fr}
+    .hprice{text-align:left}
+  }
+  @media print{
+    body{background:#fff} .wrap{padding:0} #map,.gmap{display:none}
+    section.house{break-before:page}
+  }
+</style>
+<style>
+  .byclaude{display:inline-flex;align-items:center;gap:6px;background:#fbeee8;color:var(--claude);border:1px solid #f1d3c6;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;margin-left:8px}
+  .reco{background:#eef5f2;border:1px solid #cfe3da;border-radius:14px;padding:16px 18px;margin-top:20px}
+  .reco ul{margin:8px 0 0;padding-left:18px} .reco li{margin:4px 0}
+  table.t{width:100%;border-collapse:collapse;font-size:15px;background:#fff;border:1px solid var(--line)}
+  table.t th,table.t td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+  table.t th{background:#f2f0ea;font-weight:600;font-size:14px}
+  table.t a{text-decoration:none;color:inherit;font-weight:600}
+  td.na{color:#9a9fa8}
+  .num.sm{width:22px;height:22px;font-size:12px;margin-right:8px}
+  .tablewrap{overflow-x:auto;border-radius:12px}
+  .shots.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  figure{margin:0} figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+  .alt{margin-top:12px}
+  .pl{font-size:15px;line-height:1.5} .plv{font-size:22px;font-weight:700;letter-spacing:-.01em} .plna{color:#9a9fa8}
+  @media (max-width:720px){.shots.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="top"><a href="../">← Все разделы</a> · <a href="v1.html">← Версия 1</a></nav>
+
+<header>
+  <div class="ver">Выбор жилья · Версия 2 <span class="byclaude">✦ подготовил Claude</span></div>
+  <h1>Уютный дом на Новый год: 28.12–02.01 или 29.12–03.01</h1>
+  <p class="sub">Проверено 1 декабря 2026 на Menai Holiday Cottages / Sykes, Airbnb и Booking.com: 5 ночей, 5 взрослых + 2 детей. Главный критерий — уют для праздника дома: камин или печь, общая гостиная, большой стол.</p>
+  <div class="reco"><b>Коротко:</b>
+    <ul>
+      <li><b>Лучший для праздника дома:</b> <a href="#h1">Large Lakeside Country House</a> — £1,414 на любые из двух дат: камин, игровая, 5 спален, бесплатная отмена до 23–24.12. Минус — далеко, на севере острова.</li>
+      <li><b>Лучший по цене:</b> <a href="#h2">Bryn Seion</a> — £854, печь с дровами, тёплые отзывы. Только 29.12–03.01.</li>
+      <li><b>Уют + город пешком:</b> <a href="#h3">Lovely house in Menai Bridge</a> — £1,279, камин, рейтинг 5.0, но одна ванная. Только 29.12–03.01.</li>
+      <li><b>Самый комфортный:</b> <a href="#h4">Mor Awel</a> — £1,780, 4 ванные и 2 гостиные, но без камина. Только 29.12–03.01.</li>
+    </ul>
+  </div>
+</header>
+
+<h2>Цены и наличие</h2>
+<div class="tablewrap"><table class="t">
+  <tr><th>Дом</th><th>28.12–02.01</th><th>29.12–03.01</th><th>Для праздника дома</th><th>Где бронировать</th><th>Отмена</th></tr>
+  <tr><td><a href="#h1"><span class="num sm" style="--c:var(--c1)">1</span>Large Lakeside Country House</a></td><td><b>£1,414</b></td><td><b>£1,414</b></td><td class="small">дровяной камин, игровая, детская, обеденный стол</td><td>Airbnb</td><td class="small">бесплатная отмена до 23.12 (до 24.12 для 29-го)</td></tr>
+<tr><td><a href="#h2"><span class="num sm" style="--c:var(--c3)">2</span>Bryn Seion</a></td><td class="na">занято</td><td><b>£854</b></td><td class="small">дровяная печь (дрова включены), кухня-столовая</td><td>Menai Holiday Cottages</td><td class="small">платная опция Flexible Cancellation (Sykes)</td></tr>
+<tr><td><a href="#h3"><span class="num sm" style="--c:var(--c2)">3</span>Lovely house in Menai Bridge</a></td><td class="na">занято</td><td><b>£1,279</b></td><td class="small">дровяной камин, обеденный стол, 2 гостиные</td><td>Airbnb</td><td class="small">частичный возврат до 22.12</td></tr>
+<tr><td><a href="#h4"><span class="num sm" style="--c:var(--c5)">4</span>Mor Awel</a></td><td class="na">занято</td><td><b>£1,780</b></td><td class="small">2 гостиные, кухня со столовой; камина в описании нет</td><td>Menai Holiday Cottages</td><td class="small">платная опция Flexible Cancellation (Sykes)</td></tr>
+</table></div>
+<p class="note">✓ Каждая цена — итог за 5 ночей со всеми сборами, который сайт показал после выбора дат и 7 гостей. Скриншоты — у каждого дома ниже. «Занято» — сайт не даёт выбрать эти даты.</p>
+
+<h2>Где находятся дома</h2>
+<div id="map"></div>
+<p class="muted small" style="margin-top:8px">Серые точки — запасные варианты со сдвигом дат.</p>
+
+
+<section class="house" id="h1" style="--c:var(--c1)">
+  <div class="hhead">
+    <div><h2>1 · Large Lakeside Country House</h2><p class="where">Glan Alaw, у озера Llyn Alaw, север Англси · загородный дом, управляет Pass the Keys</p></div>
+    <div class="hprice"><div class="pl"><span class="muted">28.12–02.01</span> <span class="plv">£1,414</span></div><div class="pl"><span class="muted">29.12–03.01</span> <span class="plv">£1,414</span></div><span class="muted small">Airbnb · бесплатная отмена до 23.12 (до 24.12 для 29-го)</span><br>
+      <a class="btn" target="_blank" href="https://www.airbnb.co.uk/rooms/980985945226728759?check_in=2026-12-28&check_out=2027-01-02&adults=5&children=2">Открыть объявление ↗</a></div>
+  </div>
+  <div class="shots two"><figure><img class="shot" src="img/lakeside-28.jpg" alt="Large Lakeside Country House — Airbnb, 28.12–02.01: £1,414" loading="lazy"><figcaption>Airbnb, 28.12–02.01: £1,414</figcaption></figure><figure><img class="shot" src="img/lakeside-29.jpg" alt="Large Lakeside Country House — Airbnb, 29.12–03.01: £1,414" loading="lazy"><figcaption>Airbnb, 29.12–03.01: £1,414</figcaption></figure></div>
+  <div class="facts"><span>до 10 гостей</span><span>5 спален (2 king, двусп., 2 twin)</span><span>2 ванные</span><span>дровяной камин + центральное отопление</span><span>игровая: настольный теннис, боулинг, настолки</span><span>детская комната</span><span>обеденный стол</span><span>посудомойка</span><span>парковка</span><span>★ 4.63 · 54 отзыва</span></div>
+  <div class="pc">
+    <div class="card pros"><h4>Плюсы</h4><ul><li>Лучше всех подходит, чтобы весь Новый год провести дома: камин, игровая для детей и взрослых, большой стол</li><li>5 спален — у каждого своя кровать, детям отдельная twin</li><li>Бесплатная отмена до 23–24 декабря, свободен в обе даты</li></ul></div>
+    <div class="card cons"><h4>Минусы</h4><ul><li>Далеко: ~20 км по прямой до Menai Bridge, сельская местность — магазины и пабы на машине</li><li>2 ванные на 7 человек</li><li>Рейтинг 4.63 — ниже, чем у Bryn Seion и Mor Awel</li></ul></div>
+  </div>
+  <iframe class="gmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+    src="https://maps.google.com/maps?q=53.3531094,-4.3974618&z=12&output=embed"></iframe>
+</section>
+<section class="house" id="h2" style="--c:var(--c3)">
+  <div class="hhead">
+    <div><h2>2 · Bryn Seion</h2><p class="where">у Y Felinheli · загородный дом (из версии 1)</p></div>
+    <div class="hprice"><div class="pl"><span class="muted">28.12–02.01</span> <span class="plna">занято</span></div><div class="pl"><span class="muted">29.12–03.01</span> <span class="plv">£854</span></div><span class="muted small">Menai Holiday Cottages · платная опция Flexible Cancellation (Sykes)</span><br>
+      <a class="btn" target="_blank" href="https://www.menaiholidays.co.uk/cottage/North-Wales-Snowdonia-Fachell/Bryn-Seion-30276.html">Открыть объявление ↗</a></div>
+  </div>
+  <div class="shots"><figure><img class="shot" src="img/brynseion.jpg" alt="Bryn Seion — Menai, 29.12–03.01: £854" loading="lazy"><figcaption>Menai, 29.12–03.01: £854</figcaption></figure></div>
+  <div class="facts"><span>7 гостей</span><span>4 спальни (3 двусп. + 1 односп.)</span><span>2 ванные + WC</span><span>дровяная печь, дрова включены</span><span>кухня со столовой зоной</span><span>масляное отопление</span><span>посудомойка</span><span>парковка на 2 машины</span><span>★ 4.8 · 76 отзывов</span></div>
+  <div class="pc">
+    <div class="card pros"><h4>Плюсы</h4><ul><li>Самый дешёвый уютный вариант</li><li>В отзывах: «тёплый», «уютный», «большая кухня — можно накрыть праздничный стол на всех»</li><li>Печь в гостиной, дрова и растопка входят в цену</li></ul></div>
+    <div class="card cons"><h4>Минусы</h4><ul><li>Только 29.12–03.01</li><li>Игровой комнаты нет</li><li>На Airbnb этот же дом стоит £1,943 — бронировать у Menai</li></ul></div>
+  </div>
+  <iframe class="gmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+    src="https://maps.google.com/maps?q=53.179202,-4.175841&z=13&output=embed"></iframe>
+</section>
+<section class="house" id="h3" style="--c:var(--c2)">
+  <div class="hhead">
+    <div><h2>3 · Lovely house in Menai Bridge</h2><p class="where">Menai Bridge · дом в городе, рестораны и бары в нескольких минутах</p></div>
+    <div class="hprice"><div class="pl"><span class="muted">28.12–02.01</span> <span class="plna">занято</span></div><div class="pl"><span class="muted">29.12–03.01</span> <span class="plv">£1,279</span></div><span class="muted small">Airbnb · частичный возврат до 22.12</span><br>
+      <a class="btn" target="_blank" href="https://www.airbnb.co.uk/rooms/1238323916261503522?check_in=2026-12-29&check_out=2027-01-03&adults=5&children=2">Открыть объявление ↗</a></div>
+  </div>
+  <div class="shots"><figure><img class="shot" src="img/menaihouse-29.jpg" alt="Lovely house in Menai Bridge — Airbnb, 29.12–03.01: £1,279" loading="lazy"><figcaption>Airbnb, 29.12–03.01: £1,279</figcaption></figure></div>
+  <div class="facts"><span>7 гостей</span><span>4 спальни (2 двусп., twin, односп.)</span><span>1 ванная + отдельный WC</span><span>дровяной камин</span><span>газовое отопление</span><span>обеденный стол</span><span>посудомойка</span><span>парковка на 2 машины</span><span>★ 5.0 · 22 отзыва · Guest favourite</span></div>
+  <div class="pc">
+    <div class="card pros"><h4>Плюсы</h4><ul><li>Уютная гостиная с каменным камином, высокий рейтинг</li><li>Можно и дома встретить, и выйти в город пешком</li><li>Без диванов-кроватей: у каждого настоящая кровать</li></ul></div>
+    <div class="card cons"><h4>Минусы</h4><ul><li>Одна ванная на семерых (есть отдельный туалет)</li><li>Только 29.12–03.01</li><li>Полный возврат только 24 часа после брони</li></ul></div>
+  </div>
+  <iframe class="gmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+    src="https://maps.google.com/maps?q=53.22391,-4.16382&z=15&output=embed"></iframe>
+</section>
+<section class="house" id="h4" style="--c:var(--c5)">
+  <div class="hhead">
+    <div><h2>4 · Mor Awel</h2><p class="where">Beaumaris · викторианский дом на набережной</p></div>
+    <div class="hprice"><div class="pl"><span class="muted">28.12–02.01</span> <span class="plna">занято</span></div><div class="pl"><span class="muted">29.12–03.01</span> <span class="plv">£1,780</span></div><span class="muted small">Menai Holiday Cottages · платная опция Flexible Cancellation (Sykes)</span><br>
+      <a class="btn" target="_blank" href="https://www.menaiholidays.co.uk/cottage/North-Wales-Snowdonia-Beaumaris/Mor-Awel-1015372.html">Открыть объявление ↗</a></div>
+  </div>
+  <div class="shots"><figure><img class="shot" src="img/mor.jpg" alt="Mor Awel — Menai, 29.12–03.01: £1,780" loading="lazy"><figcaption>Menai, 29.12–03.01: £1,780</figcaption></figure></div>
+  <div class="facts"><span>до 8 гостей</span><span>4 спальни (3 king + 1 двусп.)</span><span>4 ванные</span><span>2 гостиные</span><span>кухня со столовой зоной и range-плитой</span><span>газовое отопление</span><span>парковка на 3–4 машины</span><span>★ 5.0 · 88 отзывов</span></div>
+  <div class="pc">
+    <div class="card pros"><h4>Плюсы</h4><ul><li>Самый комфортный: 4 ванные, 2 гостиные</li><li>В отзывах: «тёплый, уютный, как дома», хозяева встречают лично</li><li>Beaumaris и набережная — пешком</li></ul></div>
+    <div class="card cons"><h4>Минусы</h4><ul><li>Самый дорогой: £1,780</li><li>Камина или печи в описании нет</li><li>Только 29.12–03.01</li></ul></div>
+  </div>
+  <iframe class="gmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+    src="https://maps.google.com/maps?q=53.2620107,-4.0961322&z=15&output=embed"></iframe>
+</section>
+
+<h2 id="alt">Запасные варианты со сдвигом на 30.12–04.01</h2>
+<p class="muted small">Если удастся сдвинуть поездку на два дня. На наши даты эти дома заняты или сильно дороже.</p>
+
+  <div class="card alt">
+    <h3 style="margin:0 0 4px">Tri Raglan Mawr <span class="muted small">· 30.12–04.01 · <b>£883</b></span></h3>
+    <p class="small" style="margin:0 0 8px">Beaumaris, квартира на 2 этажа, 4 спальни, 2 ванные + WC, open-plan гостиная с дровяной печью. Своей парковки нет, в отзывах жалобы на чистоту. <a target="_blank" href="https://www.menaiholidays.co.uk/cottage/Ynys-Mn-Isle-of-Anglesey-Beaumaris/Tri-Raglan-Mawr-1191146.html">Объявление ↗</a></p>
+    <img class="shot" src="img/tri.jpg" alt="Tri Raglan Mawr" loading="lazy">
+  </div>
+  <div class="card alt">
+    <h3 style="margin:0 0 4px">Too Hoots <span class="muted small">· 30.12–04.01 · <b>£1,227</b></span></h3>
+    <p class="small" style="margin:0 0 8px">Север Англси, 4 спальни, 2 ванные, хот-таб, печь, зимний сад, настолки. Рейтинг 3.8. На наши даты — £2,456. <a target="_blank" href="https://www.menaiholidays.co.uk/cottage/Ynys-Mn-Isle-of-Anglesey-Fedw/Too-Hoots-1198535.html">Объявление ↗</a></p>
+    <img class="shot" src="img/toohoots.jpg" alt="Too Hoots" loading="lazy">
+  </div>
+
+<h2>Что ещё смотрели</h2>
+<div class="tablewrap"><table class="t">
+  <tr><th>Дом</th><th>Цена (28→02 / 29→03)</th><th>Почему не в списке</th></tr>
+  <tr><td>Bryn Poeth, Bodorgan (Booking)</td><td>£811 / £811</td><td>Дешёвый, но камина нет, гостиная на другом этаже от кухни, только тариф без возврата</td></tr>
+  <tr><td>Penrhyn View, Бангор (Airbnb)</td><td>£1,045 / £1,045</td><td>Сдаётся и студентам, камина и обеденного стола внутри в списке удобств нет</td></tr>
+  <tr><td>Mountain View Lodge (Airbnb)</td><td>£1,300 / £1,300</td><td>В удобствах не отмечено отопление, указано 2 кровати на 4 спальни</td></tr>
+  <tr><td>Modern beachy home, Beaumaris (Airbnb)</td><td>£1,250 / £1,230</td><td>Камин есть, но 3 спальни — кто-то спит на диване в гостиной</td></tr>
+  <tr><td>Brig y Don (версия 1, Airbnb)</td><td>£1,036 / £1,055</td><td>Печь есть, но 3 спальни — взрослый на двухъярусной с детьми</td></tr>
+  <tr><td>Aunty Mary's (версия 1, Airbnb)</td><td>£1,141 / £1,141</td><td>Одна ванная, камин не подтверждён</td></tr>
+  <tr><td>Cae Gallt, Dolwaenydd, Manadwyn, Tri Raglan Mawr</td><td>занято</td><td>Нет мест на наши даты</td></tr>
+  <tr><td>Restored Grade II farmhouse, Gorse Hill и др.</td><td>от £1,963</td><td>Дорого</td></tr>
+</table></div>
+<p class="muted small">Источники: Menai Holiday Cottages / Sykes (вся база в 25 км от пролива), Airbnb (от 3 спален, в т.ч. фильтр «камин»), Booking.com (целые дома от 4 спален). Vrbo не проверен — блокирует автоматический поиск.</p>
+
+<h2>Перед бронью</h2>
+<div class="card"><ul style="margin:0;padding-left:18px">
+  <li>Цены на 1 декабря 2026 — перед бронью выбрать даты и 7 гостей ещё раз</li>
+  <li>Lakeside: спросить, входят ли дрова для камина и как добраться зимой</li>
+  <li>Menai (Bryn Seion, Mor Awel): при оформлении посмотреть стоимость Flexible Cancellation —
+      <a target="_blank" href="https://www.sykescottages.co.uk/noon-flexible-cancellation-terms.html">условия</a></li>
+  <li>Lovely house in Menai Bridge: договориться о ванной — одна на семерых</li>
+</ul></div>
+
+<footer>Версия 2 подготовлена Claude 1 декабря 2026. Наличие и цены — из форм бронирования Menai Holiday Cottages и Airbnb
+с выбранными датами; описания — со страниц объявлений и из отзывов.</footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const houses = [
+    {n:"1", name:"Large Lakeside Country House", price:"28→02: £1,414 · 29→03: £1,414", c:"#2f6f5e", ll:[53.3531094,-4.3974618], href:"#h1"},
+    {n:"2", name:"Bryn Seion", price:"28→02: занято · 29→03: £854", c:"#b4553a", ll:[53.179202,-4.175841], href:"#h2"},
+    {n:"3", name:"Lovely house in Menai Bridge", price:"28→02: занято · 29→03: £1,279", c:"#2b5c8a", ll:[53.22391,-4.16382], href:"#h3"},
+    {n:"4", name:"Mor Awel", price:"28→02: занято · 29→03: £1,780", c:"#9a6b1f", ll:[53.2620107,-4.0961322], href:"#h4"},
+    {n:"·", name:"Tri Raglan Mawr (сдвиг дат)", price:"30.12–04.01: £883", c:"#8a8f98", ll:[53.262726,-4.0924394], href:"#alt"},
+    {n:"·", name:"Too Hoots (сдвиг дат)", price:"30.12–04.01: £1,227", c:"#8a8f98", ll:[53.3493,-4.2856107], href:"#alt"}
+  ];
+  const map = L.map('map', {scrollWheelZoom:false});
+  L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=ru&x={x}&y={y}&z={z}', {
+    subdomains:'0123', maxZoom: 20, attribution: 'Карта &copy; Google'
+  }).addTo(map);
+  const pts = houses.map(h => {
+    const icon = L.divIcon({className:'', html:`<div class="pin" style="--c:${h.c}">${h.n}</div>`, iconSize:[30,30], iconAnchor:[15,15]});
+    L.marker(h.ll,{icon}).addTo(map).bindPopup(
+      `<b>${h.n} · ${h.name}</b><br>${h.price}<br>
+       <a href="${h.href}">Подробнее</a> · <a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${h.ll[0]},${h.ll[1]}">Google Maps ↗</a>`);
+    return h.ll;
+  });
+  map.fitBounds(pts, {padding:[40,40]});
+</script>
+</body>
+</html>
