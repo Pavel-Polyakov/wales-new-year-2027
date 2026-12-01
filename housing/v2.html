@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Выбор жилья · Версия 2 (Claude)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --bg:#f6f5f1; --card:#fff; --ink:#1d2430; --muted:#6b7280; --line:#e7e4dc;
+    --c1:#2f6f5e; --c2:#2b5c8a; --c3:#b4553a; --c4:#8a8f98; --claude:#c2643f; --good:#2f6f5e; --bad:#b4553a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:48px 20px 80px}
+  header h1{font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+  header .sub{color:var(--muted);margin:0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+  h2{font-size:22px;margin:48px 0 14px;letter-spacing:-.01em}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  a{color:var(--c2)}
+
+  /* overview */
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .opt{display:block;text-decoration:none;color:inherit;border-top:4px solid var(--c)}
+  .opt:hover{box-shadow:0 4px 18px rgba(0,0,0,.06)}
+  .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;
+    background:var(--c);color:#fff;font-weight:700;font-size:14px;margin-right:8px}
+  .opt h3{margin:0 0 2px;font-size:18px;display:flex;align-items:center}
+  .price{font-size:30px;font-weight:700;margin:10px 0 2px;letter-spacing:-.02em}
+  .opt .best{margin-top:10px;font-size:14px;padding-top:10px;border-top:1px dashed var(--line)}
+
+  #map{height:440px;border-radius:16px;border:1px solid var(--line);z-index:0}
+  .pin{width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;font-weight:700;
+    display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+  .note{background:#fff8e6;border:1px solid #f0e0b0;border-radius:12px;padding:12px 16px;margin-top:16px;font-size:15px}
+
+  /* house sections */
+  section.house{margin-top:56px}
+  .hhead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    border-left:5px solid var(--c);padding-left:14px}
+  .hhead h2{margin:0;font-size:26px}
+  .hhead .where{color:var(--muted);margin:2px 0 0}
+  .hprice{text-align:right}
+  .hprice b{font-size:28px;display:block;letter-spacing:-.02em}
+  .btn{display:inline-block;background:var(--c);color:#fff;text-decoration:none;padding:9px 16px;
+    border-radius:10px;font-weight:600;font-size:15px;margin-top:6px}
+  .shot{width:100%;display:block;border-radius:12px;border:1px solid var(--line);margin-top:16px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+  .facts span{background:#f2f0ea;border-radius:8px;padding:4px 10px;font-size:14px}
+  .pc{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .pc ul{margin:6px 0 0;padding-left:18px} .pc li{margin:4px 0}
+  .pc h4{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+  .pros h4{color:var(--good)} .cons h4{color:var(--bad)}
+  .gmap{width:100%;height:260px;border:0;border-radius:12px;margin-top:16px;display:block}
+  .side{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;align-items:start}
+  nav.top{font-size:14px;margin-bottom:24px} nav.top a{text-decoration:none}
+  .ver{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  footer{margin-top:56px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+
+  @media (max-width:720px){
+    .grid3,.pc,.side{grid-template-columns:1fr}
+    .hprice{text-align:left}
+  }
+  @media print{
+    body{background:#fff} .wrap{padding:0} #map,.gmap{display:none}
+    section.house{break-before:page}
+  }
+</style>
+<style>
+  .byclaude{display:inline-flex;align-items:center;gap:6px;background:#fbeee8;color:var(--claude);
+    border:1px solid #f1d3c6;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;margin-left:8px}
+  .reco{background:#eef5f2;border:1px solid #cfe3da;border-radius:14px;padding:16px 18px;margin-top:20px}
+  .opt.ref{opacity:.85}
+  .tag{display:inline-block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--c);margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="top"><a href="../">← Все разделы</a> · <a href="v1.html">← Версия 1</a></nav>
+
+<header>
+  <div class="ver">Выбор жилья · Версия 2 <span class="byclaude">✦ подготовил Claude</span></div>
+  <h1>Новый год в Северном Уэльсе: дома получше</h1>
+  <p class="sub">Тот же регион · ресёрч от 1 декабря 2026 · акцент на гибкую отмену и дом, удобный для встречи Нового года</p>
+  <div class="chips">
+    <span class="chip">👨‍👩‍👧‍👦 5 взрослых + 2 детей (11, 7)</span>
+    <span class="chip">🚗 2 машины</span>
+    <span class="chip">🌙 5 ночей, 28.12–02.01</span>
+  </div>
+  <div class="reco"><b>Рекомендация:</b> первым проверить <a href="#h1">Cae Gallt</a> в Menai Bridge: 4 спальни, 3 полные ванные, печь и хот-таб по запросу.
+  Если хотим праздновать дома, то запасной вариант — <a href="#h2">Dolwaenydd</a> с игровой и хот-табом. Если оба заняты, остаётся Bryn Seion из версии 1.
+  Бронировать с опцией гибкой отмены Sykes.</div>
+</header>
+
+<h2>Коротко</h2>
+<div class="grid3">
+  <a class="card opt" href="#h1" style="--c:var(--c1)">
+    <div class="tag">Лучший баланс</div>
+    <h3><span class="num">1</span>Cae Gallt</h3>
+    <div class="muted small">Menai Bridge · ~1,6 км до пабов</div>
+    <div class="price" style="font-size:20px">цена на сайте</div>
+    <div class="small">4 спальни · 3 ванные + WC · хот-таб +£150</div>
+    <div class="best">🛁 Каждой семье своя ванная</div>
+  </a>
+  <a class="card opt" href="#h2" style="--c:var(--c2)">
+    <div class="tag">Праздник дома</div>
+    <h3><span class="num">2</span>Dolwaenydd</h3>
+    <div class="muted small">Brynsiencyn · на машине</div>
+    <div class="price" style="font-size:20px">цена на сайте</div>
+    <div class="small">4 спальни · 2 ванные + WC · хот-таб +£200</div>
+    <div class="best">🎲 Игровая, детская twin, костровая чаша</div>
+  </a>
+  <a class="card opt" href="#h3" style="--c:var(--c3)">
+    <div class="tag">Новый год пешком</div>
+    <h3><span class="num">3</span>Manadwyn</h3>
+    <div class="muted small">Menai Bridge · 5 мин до паба</div>
+    <div class="price" style="font-size:20px">от £1,021*</div>
+    <div class="small">4 спальни · 2 ванные · вид на мост</div>
+    <div class="best">🌉 Салют и пабы без машины</div>
+  </a>
+</div>
+<p class="note">* «7 nights in December from £1,021» — это ориентир с сайта, а не цена на наши даты. Для всех трёх домов итоговую цену видно только после выбора 28.12–02.01 и 7 гостей.
+Для сравнения: <b>Bryn Seion</b> из версии 1 стоит £854 (серая точка на карте).</p>
+
+<h2>Где находятся дома</h2>
+<div id="map"></div>
+<p class="muted small" style="margin-top:8px">Координаты взяты со страниц объявлений. Серая точка — Bryn Seion из версии 1.
+  <a href="https://www.google.com/maps/dir/53.23813,-4.1436767/53.2223485,-4.1660216/53.1810757,-4.2818073" target="_blank">Открыть в Google Maps ↗</a></p>
+
+<!-- 1 -->
+<section class="house" id="h1" style="--c:var(--c1)">
+  <div class="hhead">
+    <div><h2>1 · Cae Gallt</h2><p class="where">Menai Bridge, Англси · сад с видом на пролив</p></div>
+    <div class="hprice"><b style="font-size:18px">цена — выбрать даты</b><span class="muted small">7 гостей</span><br>
+      <a class="btn" target="_blank" href="https://www.menaiholidays.co.uk/cottage/Anglesey-Menai-BridgePorthaethwy/Cae-Gallt-1008754.html">Открыть объявление ↗</a></div>
+  </div>
+  <img class="shot" src="img/cae-gallt.jpg" alt="Cae Gallt — скриншот объявления" loading="lazy">
+  <div class="facts"><span>7 гостей</span><span>4 спальни (3 двусп. + 1 односп.)</span><span>3 ванные + WC (две en-suite)</span><span>дровяная печь</span><span>стол на 8</span><span>посудомойка</span><span>хот-таб +£150</span><span>парковка 2–3 машины</span></div>
+  <div class="pc">
+    <div class="card pros"><h4>Плюсы</h4><ul>
+      <li>Две спальни со своими ванными, по одной на семью</li>
+      <li>Open-plan гостиная-столовая с печью, пицца-печь в саду</li>
+      <li>Хот-таб можно добавить, место для двух машин</li></ul></div>
+    <div class="card cons"><h4>Минусы</h4><ul>
+      <li>До пабов Menai Bridge ~1,6 км: 20 минут пешком в темноте или такси</li>
+      <li>По одному отзыву, выдвижную кровать в одноместной спальне убрали</li>
+      <li>Цену на наши даты нужно смотреть на сайте</li></ul></div>
+  </div>
+  <iframe class="gmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+    src="https://maps.google.com/maps?q=53.23813,-4.1436767&z=14&output=embed"></iframe>
+</section>
+
+<!-- 2 -->
+<section class="house" id="h2" style="--c:var(--c2)">
+  <div class="hhead">
+    <div><h2>2 · Dolwaenydd</h2><p class="where">Brynsiencyn, Англси · сельский дом с большим садом</p></div>
+    <div class="hprice"><b style="font-size:18px">цена — выбрать даты</b><span class="muted small">до 8 гостей</span><br>
+      <a class="btn" target="_blank" href="https://menaiholidays.co.uk/cottage/Anglesey-Brynsiencyn/Dolwaenydd-1066335.html">Открыть объявление ↗</a></div>
+  </div>
+  <img class="shot" src="img/dolwaenydd.jpg" alt="Dolwaenydd — скриншот объявления" loading="lazy">
+  <div class="facts"><span>до 8 гостей</span><span>4 спальни (2 king + 2 twin)</span><span>2 ванные + WC</span><span>дровяная печь</span><span>игровая / snug</span><span>зимний сад</span><span>хот-таб +£200</span><span>2 машины</span></div>
+  <div class="pc">
+    <div class="card pros"><h4>Плюсы</h4><ul>
+      <li>Детям 7 и 11 лет достаётся своя twin-спальня</li>
+      <li>Игровая, зимний сад, печь и костровая чаша — удобно встретить Новый год дома</li>
+      <li>Посудомойка, места на 2 машины</li></ul></div>
+    <div class="card cons"><h4>Минусы</h4><ul>
+      <li>До магазинов и пабов только на машине, ~10 минут</li>
+      <li>Залог £250, хот-таб оплачивается отдельно</li>
+      <li>Уточнить минимальный срок на праздники</li></ul></div>
+  </div>
+  <iframe class="gmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+    src="https://maps.google.com/maps?q=53.1810757,-4.2818073&z=13&output=embed"></iframe>
+</section>
+
+<!-- 3 -->
+<section class="house" id="h3" style="--c:var(--c3)">
+  <div class="hhead">
+    <div><h2>3 · Manadwyn</h2><p class="where">Menai Bridge · дом на воде под подвесным мостом</p></div>
+    <div class="hprice"><b>от £1,021*</b><span class="muted small">7 ночей в декабре, ориентир</span><br>
+      <a class="btn" target="_blank" href="https://www.menaiholidays.co.uk/cottage/Anglesey-Menai-BridgePorthaethwy/Manadwyn-1008914.html">Открыть объявление ↗</a></div>
+  </div>
+  <img class="shot" src="img/manadwyn.jpg" alt="Manadwyn — скриншот объявления" loading="lazy">
+  <div class="facts"><span>до 8 гостей</span><span>4 спальни (3 двусп. + детская с двухъярусной)</span><span>2 ванные</span><span>печь (уточнить тип)</span><span>посудомойка</span><span>терраса на крыше</span></div>
+  <div class="pc">
+    <div class="card pros"><h4>Плюсы</h4><ul>
+      <li>Пабы и салют Menai Bridge в 5 минутах пешком</li>
+      <li>Самый эффектный вид — пролив и подвесной мост</li>
+      <li>Двухъярусная в детской — как раз для детей 7 и 11 лет</li></ul></div>
+    <div class="card cons"><h4>Минусы</h4><ul>
+      <li>У дома 1 место для машины, вторая — на улочке</li>
+      <li>Одна ванная тесная, с низким потолком</li>
+      <li>В отзывах жалуются на уставшую мебель; залог £500</li></ul></div>
+  </div>
+  <iframe class="gmap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+    src="https://maps.google.com/maps?q=53.2223485,-4.1660216&z=15&output=embed"></iframe>
+</section>
+
+<h2>Гибкая отмена</h2>
+<div class="card">
+  <p style="margin-top:0">Все три дома и Bryn Seion сдаёт Menai Holiday Cottages — это бренд Sykes Cottages. У Sykes есть платная опция
+  <a target="_blank" href="https://www.sykescottages.co.uk/noon-flexible-cancellation-terms.html">Flexible Cancellation</a>: для броней с 1.11.2026 по 31.01.2027 можно отменить
+  до полуночи за 7 полных дней до заезда и получить всё назад, кроме самого сбора.</p>
+  <p class="muted small" style="margin-bottom:0">Размер сбора на странице не указан. Непогода и форс-мажор не покрываются. Убедитесь, что опция появляется при оформлении на сайте Menai.</p>
+</div>
+
+<h2>Что проверить перед бронью</h2>
+<div class="card"><ul style="margin:0;padding-left:18px">
+  <li>Цену на 28.12–02.01 для 7 гостей; запасной вариант — сдвиг на сутки (в воскресенье заезд нельзя, минимум 3 ночи)</li>
+  <li>Добавить Flexible Cancellation и записать её стоимость</li>
+  <li>Хот-таб в Cae Gallt на Новый год — включается по звонку</li>
+  <li>Зимний подъезд, дрова для печи, место для двух машин</li>
+  <li>Такси на новогоднюю ночь заказать заранее, если дом не в пешей доступности</li>
+</ul></div>
+
+<footer>Версия 2 подготовлена Claude по страницам объявлений, открытым 1 декабря 2026; скриншоты сняты с этих страниц. Данные о пабах и печах частично взяты из отзывов.
+Наличие на даты и цены не проверены — смотреть на сайте перед бронью.</footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const houses = [
+    {n:1, name:"Cae Gallt",   price:"цена на сайте", c:"#2f6f5e", ll:[53.23813,-4.1436767]},
+    {n:2, name:"Dolwaenydd",  price:"цена на сайте", c:"#2b5c8a", ll:[53.1810757,-4.2818073]},
+    {n:3, name:"Manadwyn",    price:"от £1,021*",    c:"#b4553a", ll:[53.2223485,-4.1660216]},
+    {n:"B", name:"Bryn Seion (версия 1)", price:"£854", c:"#8a8f98", ll:[53.179202,-4.175841], ext:"v1.html#h1"},
+  ];
+  const map = L.map('map', {scrollWheelZoom:false});
+  L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=ru&x={x}&y={y}&z={z}', {
+    subdomains:'0123', maxZoom: 20, attribution: 'Карта &copy; Google'
+  }).addTo(map);
+  const pts = houses.map(h => {
+    const icon = L.divIcon({className:'', html:`<div class="pin" style="--c:${h.c}">${h.n}</div>`, iconSize:[30,30], iconAnchor:[15,15]});
+    L.marker(h.ll,{icon}).addTo(map).bindPopup(
+      `<b>${h.n} · ${h.name}</b> — ${h.price}<br>
+       <a href="${h.ext || '#h'+h.n}">Подробнее</a> · <a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${h.ll[0]},${h.ll[1]}">Google Maps ↗</a>`);
+    return h.ll;
+  });
+  map.fitBounds(pts, {padding:[50,50]});
+</script>
+</body>
+</html>
